@@ -3,11 +3,13 @@ import {
   Activity,
   AlertCircle,
   CheckCircle2,
-  Layers,
+  Cloud,
+  Moon,
   Plus,
   RefreshCw,
   Server,
   ShieldAlert,
+  Sun,
 } from 'lucide-react';
 import { api } from './api/client.js';
 import { IncidentModal } from './components/IncidentModal.jsx';
@@ -54,6 +56,11 @@ export default function App() {
   const [errorBanner, setErrorBanner] = useState('');
   const [serviceModal, setServiceModal] = useState(null);
   const [incidentModal, setIncidentModal] = useState(null);
+  const [theme, setTheme] = useState('light');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -183,11 +190,11 @@ export default function App() {
         <div className="topbar-inner">
           <div className="brand">
             <div className="brand-mark">
-              <Layers size={20} />
+              <Cloud size={19} />
             </div>
             <div>
               <div className="brand-title">PulseOps</div>
-              <div className="brand-sub">SRE Incident &amp; Dependency Console</div>
+              <div className="brand-sub">Cloud Incident &amp; Graph Intelligence</div>
             </div>
           </div>
 
@@ -221,6 +228,15 @@ export default function App() {
             <button
               type="button"
               className="icon-btn"
+              title={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+            >
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn"
               title="Refresh data"
               onClick={refreshAll}
             >
@@ -239,6 +255,18 @@ export default function App() {
       </header>
 
       <main className="main-content">
+        <section className="hero-strip">
+          <div>
+            <span className="frigga-tag">Control Plane · MERN + DSA</span>
+            <h1 className="hl hero-title">
+              Your services &amp; incidents, connected by <em>intelligence</em>.
+            </h1>
+            <p className="hero-sub">
+              Real-time service health, Max-Heap incident prioritization, and BFS blast-radius analysis.
+            </p>
+          </div>
+        </section>
+
         {errorBanner && (
           <div className="alert alert--error alert--dismissible">
             <div className="alert-body">

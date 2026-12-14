@@ -55,10 +55,11 @@ export function OverviewTab({
   return (
     <div className="stack-lg">
       <section className="kpi-grid">
-        <article className="kpi-card kpi-card--success">
+        <article className="kpi-card">
+          <span className="kpi-num">01</span>
           <div className="kpi-top">
-            <span className="muted-text">Operational Services</span>
-            <CheckCircle2 size={18} className="tone-success" />
+            <span>Operational Services</span>
+            <CheckCircle2 size={17} className="tone-success" />
           </div>
           <div className="kpi-value">
             {services.operational} <span className="kpi-sub">/ {services.total}</span>
@@ -68,10 +69,11 @@ export function OverviewTab({
           </p>
         </article>
 
-        <article className="kpi-card kpi-card--warning">
+        <article className="kpi-card">
+          <span className="kpi-num">02</span>
           <div className="kpi-top">
-            <span className="muted-text">Active Triage Queue</span>
-            <Activity size={18} className="tone-warning" />
+            <span>Active Triage Queue</span>
+            <Activity size={17} className="tone-warning" />
           </div>
           <div className="kpi-value">{incidents.open}</div>
           <p className="kpi-foot">
@@ -80,19 +82,21 @@ export function OverviewTab({
           </p>
         </article>
 
-        <article className="kpi-card kpi-card--danger">
+        <article className="kpi-card">
+          <span className="kpi-num">03</span>
           <div className="kpi-top">
-            <span className="muted-text">Downstream Blast Risk</span>
-            <AlertTriangle size={18} className="tone-danger" />
+            <span>Downstream Blast Risk</span>
+            <AlertTriangle size={17} className="tone-danger" />
           </div>
           <div className="kpi-value">{blastRadiusSummary.atRiskDownstreamCount}</div>
-          <p className="kpi-foot">Transitive dependents via BFS traversal</p>
+          <p className="kpi-foot">Transitive dependents via BFS</p>
         </article>
 
-        <article className="kpi-card kpi-card--info">
+        <article className="kpi-card">
+          <span className="kpi-num">04</span>
           <div className="kpi-top">
-            <span className="muted-text">Avg Resolution (MTTR)</span>
-            <Clock size={18} className="tone-info" />
+            <span>Avg Resolution (MTTR)</span>
+            <Clock size={17} className="tone-info" />
           </div>
           <div className="kpi-value">{formatMttr(avgResolutionMinutes)}</div>
           <p className="kpi-foot">{incidents.resolved} resolved incidents</p>
