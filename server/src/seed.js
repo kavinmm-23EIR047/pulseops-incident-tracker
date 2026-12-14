@@ -9,7 +9,7 @@ const SEED_SERVICES = [
     name: 'Auth Gateway',
     environment: 'production',
     ownerTeam: 'Platform Security',
-    endpointUrl: 'https://auth.pulseops.internal/health',
+    endpointUrl: 'http://127.0.0.1:5000/api/v1/health',
     uptimePercent: 99.98,
     description: 'JWT issuance, OAuth callbacks, and session validation edge proxy.',
   },

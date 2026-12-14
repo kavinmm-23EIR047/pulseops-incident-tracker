@@ -241,4 +241,47 @@ describe('PulseOps API integration tests', () => {
     expect(summaryRes.body.data.triageQueue[0].severity).toBe('P1');
     expect(summaryRes.body.data.blastRadiusSummary.atRiskDownstreamCount).toBe(1);
   });
+
+  it('serves dynamic domain metadata, incident diagnostics/postmortem, and service probes', async () => {
+    const metaRes = await request(app).get('/api/v1/meta');
+    expect(metaRes.status).toBe(200);
+    expect(metaRes.body.data.environments).toContain('production');
+    expect(metaRes.body.data.triageWeights.severity.P1).toBe(100);
+
+    const coreRes = await request(app).post('/api/v1/services').send({
+      name: 'Probe Core',
+      environment: 'production',
+      ownerTeam: 'Platform',
+      endpointUrl: 'http://127.0.0.1:59999/unreachable',
+    });
+    const coreId = coreRes.body.data._id;
+
+    await request(app).post('/api/v1/services').send({
+      name: 'Downstream Worker',
+      environment: 'staging',
+      ownerTeam: 'Observability',
+      endpointUrl: 'http://127.0.0.1:59999/health',
+      dependencies: [coreId],
+    });
+
+    const probeRes = await request(app).post(`/api/v1/services/${coreId}/probe`);
+    expect(probeRes.status).toBe(200);
+    expect(probeRes.body.data.lastProbe.ok).toBe(false);
+    expect(probeRes.body.data.lastProbe.checkedAt).toBeTruthy();
+
+    const incRes = await request(app).post('/api/v1/incidents').send({
+      title: 'Core probe connection refused',
+      description: 'Upstream port stopped accepting connections.',
+      service: coreId,
+      severity: 'P1',
+      reportedBy: 'Kavin M M',
+    });
+    const incId = incRes.body.data._id;
+
+    const detailRes = await request(app).get(`/api/v1/incidents/${incId}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.urgencyBreakdown.severity).toBe(100);
+    expect(detailRes.body.data.blastRadiusServices).toHaveLength(1);
+    expect(detailRes.body.data.postmortemMarkdown).toContain('# Incident Postmortem:');
+  });
 });
