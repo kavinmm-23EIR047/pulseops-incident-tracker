@@ -39,7 +39,7 @@ Early-stage engineering teams often track service outages and incident triage ac
 
 ## Technologies Used
 
-- **Frontend**: React 19, Vite, Lucide Icons, Space Grotesk + Plus Jakarta Sans + JetBrains Mono typography, Custom CSS
+- **Frontend**: React 19, Vite, Lucide Icons, Fraunces + DM Sans + IBM Plex Mono typography, Light/Dark Theme CSS Variables
 - **Backend**: Node.js, Express.js, Zod, Helmet, CORS, Custom DSA Triage & Graph Engine (`MaxHeap`, BFS, DFS, Kahn's Topological Sort)
 - **Database**: MongoDB, Mongoose ODM
 - **Testing**: Vitest, Supertest
