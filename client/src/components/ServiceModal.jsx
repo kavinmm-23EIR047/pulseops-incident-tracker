@@ -5,9 +5,10 @@ import { formatApiError } from '../utils/formatters.js';
 const ENVIRONMENTS = ['production', 'staging', 'development'];
 
 /**
- * Modal form for registering a new service or editing an existing one.
+ * Modal form for registering a new service or editing an existing one,
+ * including upstream service dependencies (validated against cycles via DFS).
  */
-export function ServiceModal({ initialService, onClose, onSave }) {
+export function ServiceModal({ initialService, allServices = [], onClose, onSave }) {
   const isEditing = Boolean(initialService);
   const [form, setForm] = useState({
     name: initialService?.name || '',
@@ -16,13 +17,32 @@ export function ServiceModal({ initialService, onClose, onSave }) {
     endpointUrl: initialService?.endpointUrl || '',
     uptimePercent: initialService?.uptimePercent ?? 99.95,
     description: initialService?.description || '',
+    dependencies: (initialService?.dependencies || []).map((dep) =>
+      String(dep._id ?? dep)
+    ),
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  const candidateUpstreams = allServices.filter(
+    (svc) => String(svc._id) !== String(initialService?._id || '')
+  );
+
   const handleChange = (event) => {
     const { name, value } = event.target;
     setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const toggleDependency = (depId) => {
+    setForm((prev) => {
+      const exists = prev.dependencies.includes(depId);
+      return {
+        ...prev,
+        dependencies: exists
+          ? prev.dependencies.filter((id) => id !== depId)
+          : [...prev.dependencies, depId],
+      };
+    });
   };
 
   const handleSubmit = async (event) => {
@@ -58,14 +78,14 @@ export function ServiceModal({ initialService, onClose, onSave }) {
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className="modal-card">
+      <div className="modal-card modal-card--wide">
         <div className="modal-header">
           <div>
             <h2>{isEditing ? 'Edit Service' : 'Register Service'}</h2>
             <p className="muted-text">
               {isEditing
-                ? 'Update service ownership or endpoint metadata.'
-                : 'Add a monitored microservice to PulseOps.'}
+                ? 'Update ownership, endpoint metadata, or upstream dependencies.'
+                : 'Add a monitored microservice and wire its upstream dependencies.'}
             </p>
           </div>
           <button
@@ -150,12 +170,38 @@ export function ServiceModal({ initialService, onClose, onSave }) {
             <span>Description</span>
             <textarea
               name="description"
-              rows={3}
+              rows={2}
               value={form.description}
               onChange={handleChange}
               placeholder="Brief summary of what this service handles..."
             />
           </label>
+
+          {candidateUpstreams.length > 0 && (
+            <div className="field">
+              <span>Depends On (Upstream Services — Cycle Checked via DFS)</span>
+              <div className="dep-picker">
+                {candidateUpstreams.map((svc) => {
+                  const id = String(svc._id);
+                  const checked = form.dependencies.includes(id);
+                  return (
+                    <label
+                      key={id}
+                      className={`dep-chip ${checked ? 'is-selected' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleDependency(id)}
+                      />
+                      <span>{svc.name}</span>
+                      <span className="muted-text small-text">({svc.environment})</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="modal-actions">
             <button type="button" className="btn btn--ghost" onClick={onClose}>

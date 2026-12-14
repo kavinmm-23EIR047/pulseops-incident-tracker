@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  CheckCircle2,
   Layers,
   Plus,
   RefreshCw,
@@ -40,6 +41,7 @@ export default function App() {
     status: '',
     severity: '',
     serviceId: '',
+    sort: 'priority',
     page: 1,
     limit: 8,
   });
@@ -48,12 +50,20 @@ export default function App() {
   const [loadingServices, setLoadingServices] = useState(false);
   const [loadingIncidents, setLoadingIncidents] = useState(false);
 
-  const [banner, setBanner] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [errorBanner, setErrorBanner] = useState('');
   const [serviceModal, setServiceModal] = useState(null);
   const [incidentModal, setIncidentModal] = useState(null);
 
-  const showBanner = (type, message) => {
-    setBanner({ type, message });
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const notifySuccess = (message) => {
+    setErrorBanner('');
+    setToast(message);
   };
 
   const loadCoreData = useCallback(async () => {
@@ -69,7 +79,7 @@ export default function App() {
       setAllServices(servicesRes);
     } catch (err) {
       setHealthOk(false);
-      showBanner('error', formatApiError(err));
+      setErrorBanner(formatApiError(err));
     } finally {
       setLoadingOverview(false);
     }
@@ -81,7 +91,7 @@ export default function App() {
       const rows = await api.getServices(serviceFilters);
       setFilteredServices(rows);
     } catch (err) {
-      showBanner('error', formatApiError(err));
+      setErrorBanner(formatApiError(err));
     } finally {
       setLoadingServices(false);
     }
@@ -93,7 +103,7 @@ export default function App() {
       const data = await api.getIncidents(incidentFilters);
       setIncidentsData(data);
     } catch (err) {
-      showBanner('error', formatApiError(err));
+      setErrorBanner(formatApiError(err));
     } finally {
       setLoadingIncidents(false);
     }
@@ -118,10 +128,10 @@ export default function App() {
   const handleSaveService = async (payload) => {
     if (serviceModal?.service) {
       await api.updateService(serviceModal.service._id, payload);
-      showBanner('success', `Updated service "${payload.name}".`);
+      notifySuccess(`Updated service "${payload.name}".`);
     } else {
       await api.createService(payload);
-      showBanner('success', `Registered service "${payload.name}".`);
+      notifySuccess(`Registered service "${payload.name}".`);
     }
     await refreshAll();
   };
@@ -129,31 +139,41 @@ export default function App() {
   const handleDeleteService = async (service) => {
     try {
       await api.deleteService(service._id);
-      showBanner('success', `Deleted service "${service.name}".`);
+      notifySuccess(`Deleted service "${service.name}".`);
       await refreshAll();
     } catch (err) {
-      showBanner('error', formatApiError(err));
+      setErrorBanner(formatApiError(err));
     }
   };
 
   const handleSaveIncident = async (payload) => {
     if (incidentModal?.incident) {
       await api.updateIncident(incidentModal.incident._id, payload);
-      showBanner('success', `Updated incident "${payload.title}".`);
+      notifySuccess(`Updated incident "${payload.title}".`);
     } else {
       await api.createIncident(payload);
-      showBanner('success', `Reported incident "${payload.title}".`);
+      notifySuccess(`Reported incident "${payload.title}".`);
     }
     await refreshAll();
+  };
+
+  const handleQuickResolve = async (incident) => {
+    try {
+      await api.updateIncident(incident._id, { status: 'resolved' });
+      notifySuccess(`Resolved "${incident.title}" and synced service health.`);
+      await refreshAll();
+    } catch (err) {
+      setErrorBanner(formatApiError(err));
+    }
   };
 
   const handleDeleteIncident = async (incident) => {
     try {
       await api.deleteIncident(incident._id);
-      showBanner('success', `Removed incident "${incident.title}".`);
+      notifySuccess(`Removed incident "${incident.title}".`);
       await refreshAll();
     } catch (err) {
-      showBanner('error', formatApiError(err));
+      setErrorBanner(formatApiError(err));
     }
   };
 
@@ -167,7 +187,7 @@ export default function App() {
             </div>
             <div>
               <div className="brand-title">PulseOps</div>
-              <div className="brand-sub">Service Health &amp; Incident Tracker</div>
+              <div className="brand-sub">SRE Incident &amp; Dependency Console</div>
             </div>
           </div>
 
@@ -194,7 +214,7 @@ export default function App() {
               {healthOk === null
                 ? 'Checking API...'
                 : healthOk
-                  ? 'MongoDB Connected'
+                  ? 'MongoDB Live'
                   : 'API Offline'}
             </span>
 
@@ -219,16 +239,16 @@ export default function App() {
       </header>
 
       <main className="main-content">
-        {banner && (
-          <div className={`alert alert--${banner.type} alert--dismissible`}>
+        {errorBanner && (
+          <div className="alert alert--error alert--dismissible">
             <div className="alert-body">
               <AlertCircle size={16} />
-              <span>{banner.message}</span>
+              <span>{errorBanner}</span>
             </div>
             <button
               type="button"
               className="btn btn--ghost btn--sm"
-              onClick={() => setBanner(null)}
+              onClick={() => setErrorBanner('')}
             >
               Dismiss
             </button>
@@ -258,6 +278,7 @@ export default function App() {
               setIncidentFilters((prev) => ({ ...prev, ...patch }))
             }
             onEditIncident={(incident) => setIncidentModal({ incident })}
+            onQuickResolve={handleQuickResolve}
             onDeleteIncident={handleDeleteIncident}
             loading={loadingIncidents}
           />
@@ -281,9 +302,17 @@ export default function App() {
         )}
       </main>
 
+      {toast && (
+        <div className="toast" role="status">
+          <CheckCircle2 size={16} className="tone-success" />
+          <span>{toast}</span>
+        </div>
+      )}
+
       {serviceModal && (
         <ServiceModal
           initialService={serviceModal.service}
+          allServices={allServices}
           onClose={() => setServiceModal(null)}
           onSave={handleSaveService}
         />

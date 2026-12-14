@@ -1,9 +1,10 @@
-import { Search, Trash2, Wrench } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowUpDown, CheckCircle, Search, Trash2, Wrench } from 'lucide-react';
 import { StatusBadge } from './StatusBadge.jsx';
 import { formatRelativeTime } from '../utils/formatters.js';
 
 /**
- * Filterable, paginated incident triage console.
+ * Filterable, sortable, and paginated incident triage console.
  */
 export function IncidentsTab({
   incidentsData,
@@ -11,9 +12,11 @@ export function IncidentsTab({
   filters,
   onFilterChange,
   onEditIncident,
+  onQuickResolve,
   onDeleteIncident,
   loading,
 }) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const { items = [], pagination = { page: 1, totalPages: 1, total: 0 } } =
     incidentsData || {};
 
@@ -22,10 +25,27 @@ export function IncidentsTab({
       <div className="panel-header">
         <div>
           <h2>Incidents Console</h2>
-          <p className="muted-text">
+          <p className="muted-text small-text">
             {pagination.total} matching incident{pagination.total === 1 ? '' : 's'}
           </p>
         </div>
+
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          onClick={() =>
+            onFilterChange({
+              sort: filters.sort === 'priority' ? 'recent' : 'priority',
+              page: 1,
+            })
+          }
+        >
+          <ArrowUpDown size={14} />
+          Sort:{' '}
+          {filters.sort === 'priority'
+            ? 'Triage Priority (Max-Heap)'
+            : 'Most Recent'}
+        </button>
       </div>
 
       <div className="filter-bar">
@@ -80,62 +100,99 @@ export function IncidentsTab({
       {loading ? (
         <div className="empty-state">Loading incidents...</div>
       ) : items.length === 0 ? (
-        <div className="empty-state">
-          No incidents match the current filters.
-        </div>
+        <div className="empty-state">No incidents match the current filters.</div>
       ) : (
         <div className="incident-list">
-          {items.map((inc) => (
-            <article key={inc._id} className="incident-row">
-              <div className="incident-row-body">
-                <div className="badge-row">
-                  <StatusBadge value={inc.severity} />
-                  <StatusBadge value={inc.status} />
-                  <span className="pill-tag">
-                    {inc.service?.name || 'Service'} · {inc.service?.environment || '-'}
-                  </span>
-                  <span className="muted-text small-text">
-                    Reported {formatRelativeTime(inc.createdAt)} by {inc.reportedBy}
-                  </span>
+          {items.map((inc) => {
+            const isConfirming = confirmDeleteId === inc._id;
+            return (
+              <article key={inc._id} className="incident-row">
+                <div className="incident-row-body">
+                  <div className="badge-row">
+                    {inc.status !== 'resolved' && inc.urgencyScore > 0 && (
+                      <span className="score-chip">Score {inc.urgencyScore}</span>
+                    )}
+                    <StatusBadge value={inc.severity} />
+                    <StatusBadge value={inc.status} />
+                    <span className="pill-tag">
+                      {inc.service?.name || 'Service'} ·{' '}
+                      {inc.service?.environment || '-'}
+                    </span>
+                    <span className="muted-text small-text">
+                      Reported {formatRelativeTime(inc.createdAt)} by{' '}
+                      {inc.reportedBy}
+                    </span>
+                  </div>
+
+                  <h3>{inc.title}</h3>
+                  <p className="muted-text">{inc.description}</p>
+
+                  {(inc.rootCause || inc.resolutionNotes) && (
+                    <div className="notes-box">
+                      {inc.rootCause && (
+                        <div>
+                          <strong>Root cause:</strong> {inc.rootCause}
+                        </div>
+                      )}
+                      {inc.resolutionNotes && (
+                        <div>
+                          <strong>Resolution:</strong> {inc.resolutionNotes}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                <h3>{inc.title}</h3>
-                <p className="muted-text">{inc.description}</p>
-
-                {(inc.rootCause || inc.resolutionNotes) && (
-                  <div className="notes-box">
-                    {inc.rootCause && (
-                      <div>
-                        <strong>Root cause:</strong> {inc.rootCause}
-                      </div>
-                    )}
-                    {inc.resolutionNotes && (
-                      <div>
-                        <strong>Resolution:</strong> {inc.resolutionNotes}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="row-actions">
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  onClick={() => onEditIncident(inc)}
-                >
-                  <Wrench size={14} /> Triage
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--danger-ghost btn--sm"
-                  onClick={() => onDeleteIncident(inc)}
-                >
-                  <Trash2 size={14} /> Delete
-                </button>
-              </div>
-            </article>
-          ))}
+                <div className="row-actions">
+                  {inc.status !== 'resolved' && (
+                    <button
+                      type="button"
+                      className="btn btn--success-ghost btn--sm"
+                      onClick={() => onQuickResolve(inc)}
+                    >
+                      <CheckCircle size={14} /> Resolve
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => onEditIncident(inc)}
+                  >
+                    <Wrench size={14} /> Triage
+                  </button>
+                  {isConfirming ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn--danger-ghost btn--sm"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          onDeleteIncident(inc);
+                        }}
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn--danger-ghost btn--sm"
+                      onClick={() => setConfirmDeleteId(inc._id)}
+                    >
+                      <Trash2 size={14} /> Delete
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
