@@ -13,9 +13,13 @@ Early-stage engineering teams often track service outages and incident triage ac
 ## Core Features & Workflows
 
 - **Operational Overview Dashboard**:
-  - Live KPI summary cards powered by MongoDB aggregations (Operational Services, Active Incidents, P1 Critical Count, Average MTTR).
-  - Service Health Matrix sorted by urgency (`outage` → `degraded` → `operational`).
-  - Recent Incident Activity feed with one-click triage.
+  - Live KPI summary cards powered by MongoDB aggregations (Operational Services, Active Triage Queue, Downstream Blast Risk, Average MTTR).
+  - **Priority Triage Queue (Binary Max-Heap)**: Ranks open incidents in $O(n \log n)$ using a deterministic urgency score combining severity (`P1`–`P3`), environment blast radius (`production` > `staging` > `development`), workflow stage, and incident age.
+  - **Dependency & Blast Radius Map (Graph Algorithms)**:
+    - **DFS Cycle Detection**: Rejects circular service dependencies (`400 Bad Request`) when creating or editing services.
+    - **Kahn's Topological Sort**: Groups services into dependency tiers (`Tier 0 Core` → `Tier 1+ Downstream`).
+    - **BFS Blast Radius Traversal**: Computes direct and transitive downstream impacted services when an upstream service degrades or goes down.
+  - Service Health Matrix with pulsing status indicators and upstream risk flags.
 - **Automated Service Health Synchronization**:
   - Opening a `P1` incident automatically transitions the parent service to `outage`.
   - Opening `P2` or `P3` incidents transitions the service to `degraded`.
@@ -35,8 +39,8 @@ Early-stage engineering teams often track service outages and incident triage ac
 
 ## Technologies Used
 
-- **Frontend**: React 19, Vite, Lucide Icons, Custom CSS
-- **Backend**: Node.js, Express.js, Zod, Helmet, CORS
+- **Frontend**: React 19, Vite, Lucide Icons, Space Grotesk + Plus Jakarta Sans + JetBrains Mono typography, Custom CSS
+- **Backend**: Node.js, Express.js, Zod, Helmet, CORS, Custom DSA Triage & Graph Engine (`MaxHeap`, BFS, DFS, Kahn's Topological Sort)
 - **Database**: MongoDB, Mongoose ODM
 - **Testing**: Vitest, Supertest
 
@@ -63,7 +67,8 @@ flowchart LR
 │   │   ├── server.js             # DB connection & HTTP lifecycle
 │   │   ├── seed.js               # Sample DevOps services & incidents seeder
 │   │   ├── config/               # Env loader & Mongoose connection helpers
-│   │   ├── models/               # Service & Incident Mongoose schemas
+│   │   ├── algorithms/           # Max-Heap priority queue, BFS blast radius, DFS cycle check, Kahn's sort
+│   │   ├── models/               # Service (with DAG dependencies) & Incident schemas
 │   │   ├── controllers/          # Dashboard, Service, and Incident handlers
 │   │   ├── services/             # Deterministic service health sync logic
 │   │   ├── validators/           # Zod request schemas & ObjectId middleware
