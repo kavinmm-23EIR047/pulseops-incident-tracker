@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
-  Cloud,
   Moon,
-  Plus,
   RefreshCw,
   Server,
   ShieldAlert,
@@ -189,12 +188,32 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
-            <div className="brand-mark">
-              <Cloud size={19} />
-            </div>
+            <svg
+              className="brand-svg"
+              width="34"
+              height="28"
+              viewBox="0 0 34 28"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <rect x="2" y="13" width="6" height="11" rx="1" fill="currentColor" />
+              <rect x="4" y="7" width="4" height="4" rx="0.5" fill="currentColor" opacity="0.8" />
+              <rect x="6" y="2" width="3" height="3" rx="0.5" fill="currentColor" opacity="0.6" />
+              <rect
+                x="11"
+                y="4"
+                width="20"
+                height="20"
+                rx="1.5"
+                stroke="currentColor"
+                strokeWidth="3.2"
+              />
+              <circle cx="21" cy="14" r="2.6" fill="currentColor" />
+            </svg>
             <div>
-              <div className="brand-title">PulseOps</div>
-              <div className="brand-sub">Cloud Incident &amp; Graph Intelligence</div>
+              <div className="brand-title">PULSEOPS</div>
+              <div className="brand-sub">Cloud Incident Monitor</div>
             </div>
           </div>
 
@@ -206,8 +225,9 @@ export default function App() {
                 className={`nav-tab ${activeTab === id ? 'is-active' : ''}`}
                 onClick={() => setActiveTab(id)}
               >
-                <Icon size={16} />
+                <Icon size={14} />
                 <span>{label}</span>
+                {activeTab === id && <span className="nav-live-dot" />}
               </button>
             ))}
           </nav>
@@ -245,10 +265,10 @@ export default function App() {
 
             <button
               type="button"
-              className="btn btn--primary btn--sm"
+              className="btn btn--primary btn--nav-cta"
               onClick={() => setIncidentModal({})}
             >
-              <Plus size={15} /> Report Incident
+              Report Incident <ArrowRight size={13} />
             </button>
           </div>
         </div>
