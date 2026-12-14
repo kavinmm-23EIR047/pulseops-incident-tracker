@@ -58,6 +58,13 @@ const serviceSchema = new mongoose.Schema(
         ref: 'Service',
       },
     ],
+    lastProbe: {
+      checkedAt: { type: Date, default: null },
+      latencyMs: { type: Number, default: null },
+      httpStatus: { type: Number, default: null },
+      ok: { type: Boolean, default: null },
+      message: { type: String, default: '' },
+    },
   },
   {
     timestamps: true,

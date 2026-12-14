@@ -244,3 +244,58 @@ export const deleteService = asyncHandler(async (req, res) => {
     data: { message: 'Service deleted successfully' },
   });
 });
+
+/**
+ * POST /api/v1/services/:id/probe
+ * Execute a live HTTP health probe against the service's endpointUrl and persist
+ * latency/status metrics in MongoDB.
+ */
+export const probeServiceHealth = asyncHandler(async (req, res) => {
+  const service = await Service.findById(req.params.id);
+  if (!service) {
+    throw new AppError('Service not found', 404);
+  }
+
+  const startedAt = Date.now();
+  let probeResult;
+
+  try {
+    const response = await fetch(service.endpointUrl, {
+      method: 'GET',
+      signal: AbortSignal.timeout(4000),
+    });
+    const latencyMs = Date.now() - startedAt;
+    probeResult = {
+      checkedAt: new Date(),
+      latencyMs,
+      httpStatus: response.status,
+      ok: response.ok,
+      message: response.ok
+        ? `HTTP ${response.status} OK (${latencyMs}ms)`
+        : `HTTP ${response.status} responded in ${latencyMs}ms`,
+    };
+  } catch (err) {
+    const latencyMs = Date.now() - startedAt;
+    probeResult = {
+      checkedAt: new Date(),
+      latencyMs,
+      httpStatus: null,
+      ok: false,
+      message: err?.name === 'TimeoutError'
+        ? 'Probe timed out after 4000ms'
+        : `Unreachable (${err?.cause?.code || err?.message || 'network error'})`,
+    };
+  }
+
+  service.lastProbe = probeResult;
+  await service.save();
+
+  const populated = await Service.findById(service._id)
+    .populate('dependencies', 'name environment status')
+    .lean();
+
+  res.json({
+    success: true,
+    data: populated,
+  });
+});

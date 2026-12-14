@@ -1,6 +1,10 @@
-const SEVERITY_WEIGHT = { P1: 100, P2: 55, P3: 20 };
-const ENVIRONMENT_WEIGHT = { production: 30, staging: 12, development: 4 };
-const STAGE_WEIGHT = { investigating: 20, identified: 12, monitoring: 4, resolved: 0 };
+export const TRIAGE_WEIGHTS = {
+  severity: { P1: 100, P2: 55, P3: 20 },
+  environment: { production: 30, staging: 12, development: 4 },
+  stage: { investigating: 20, identified: 12, monitoring: 4, resolved: 0 },
+  maxAgeEscalation: 30,
+  ageStepMinutes: 15,
+};
 
 /**
  * Binary Max-Heap priority queue with O(log n) push/pop operations.
@@ -68,22 +72,89 @@ export class MaxHeap {
 }
 
 /**
+ * Explain the deterministic SRE triage urgency score breakdown for an incident.
+ */
+export function explainUrgencyScore(incident, nowMs = Date.now()) {
+  if (incident.status === 'resolved') {
+    return {
+      total: 0,
+      breakdown: {
+        severity: 0,
+        environment: 0,
+        stage: 0,
+        ageEscalation: 0,
+        ageMinutes: 0,
+      },
+    };
+  }
+
+  const severity = TRIAGE_WEIGHTS.severity[incident.severity] ?? 20;
+  const envName = incident.service?.environment || 'production';
+  const environment = TRIAGE_WEIGHTS.environment[envName] ?? 10;
+  const stage = TRIAGE_WEIGHTS.stage[incident.status] ?? 10;
+
+  const createdMs = incident.createdAt ? new Date(incident.createdAt).getTime() : nowMs;
+  const ageMinutes = Math.max(0, Math.floor((nowMs - createdMs) / 60000));
+  const ageEscalation = Math.min(
+    TRIAGE_WEIGHTS.maxAgeEscalation,
+    Math.floor(ageMinutes / TRIAGE_WEIGHTS.ageStepMinutes)
+  );
+
+  return {
+    total: severity + environment + stage + ageEscalation,
+    breakdown: { severity, environment, stage, ageEscalation, ageMinutes },
+  };
+}
+
+/**
  * Compute deterministic SRE triage urgency score from severity, environment blast
  * radius, workflow stage, and incident age.
  */
 export function computeUrgencyScore(incident, nowMs = Date.now()) {
-  if (incident.status === 'resolved') return 0;
+  return explainUrgencyScore(incident, nowMs).total;
+}
 
-  const severityScore = SEVERITY_WEIGHT[incident.severity] ?? 20;
-  const envName = incident.service?.environment || 'production';
-  const envScore = ENVIRONMENT_WEIGHT[envName] ?? 10;
-  const stageScore = STAGE_WEIGHT[incident.status] ?? 10;
+/**
+ * Generate a Markdown incident postmortem draft directly from MongoDB incident
+ * and service graph records.
+ */
+export function buildIncidentPostmortem(incident, blastRadiusServices = []) {
+  const serviceName = incident.service?.name || 'Unknown Service';
+  const serviceEnv = incident.service?.environment || 'unknown';
+  const impactedList =
+    blastRadiusServices.length > 0
+      ? blastRadiusServices
+          .map((svc) => `- ${svc.name} (${svc.environment}, hop ${svc.depth})`)
+          .join('\n')
+      : '- None (leaf service)';
 
-  const createdMs = incident.createdAt ? new Date(incident.createdAt).getTime() : nowMs;
-  const ageMinutes = Math.max(0, Math.floor((nowMs - createdMs) / 60000));
-  const ageEscalation = Math.min(30, Math.floor(ageMinutes / 15));
+  const durationText = incident.resolvedAt
+    ? `${Math.max(1, Math.round((new Date(incident.resolvedAt) - new Date(incident.createdAt)) / 60000))} minutes`
+    : 'Ongoing';
 
-  return severityScore + envScore + stageScore + ageEscalation;
+  return [
+    `# Incident Postmortem: ${incident.title}`,
+    '',
+    `- **Service**: ${serviceName} (${serviceEnv})`,
+    `- **Severity**: ${incident.severity}`,
+    `- **Status**: ${incident.status}`,
+    `- **Reported By**: ${incident.reportedBy}`,
+    `- **Opened At**: ${new Date(incident.createdAt).toISOString()}`,
+    `- **Resolved At**: ${incident.resolvedAt ? new Date(incident.resolvedAt).toISOString() : 'Active'}`,
+    `- **Duration**: ${durationText}`,
+    '',
+    '## Impact Summary',
+    incident.description,
+    '',
+    '## Downstream Blast Radius (BFS)',
+    impactedList,
+    '',
+    '## Root Cause',
+    incident.rootCause || '_Pending root-cause investigation._',
+    '',
+    '## Resolution & Follow-up',
+    incident.resolutionNotes || '_Pending resolution notes._',
+  ].join('\n');
 }
 
 /**

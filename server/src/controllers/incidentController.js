@@ -4,7 +4,10 @@ import { AppError } from '../utils/appError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { escapeRegex, syncServiceHealth } from '../services/healthSync.js';
 import {
+  buildIncidentPostmortem,
+  computeBlastRadiusMap,
   computeUrgencyScore,
+  explainUrgencyScore,
   rankIncidentsByPriority,
 } from '../algorithms/triageEngine.js';
 
@@ -81,20 +84,51 @@ export const listIncidents = asyncHandler(async (req, res) => {
 
 /**
  * GET /api/v1/incidents/:id
- * Fetch a single incident with its parent service details.
+ * Fetch a single incident with urgency score breakdown, BFS downstream blast radius,
+ * related service history, and a generated postmortem draft.
  */
 export const getIncidentById = asyncHandler(async (req, res) => {
   const incident = await Incident.findById(req.params.id)
-    .populate('service', 'name environment status ownerTeam')
+    .populate({
+      path: 'service',
+      select: 'name environment status ownerTeam endpointUrl dependencies',
+      populate: { path: 'dependencies', select: 'name environment status' },
+    })
     .lean();
 
   if (!incident) {
     throw new AppError('Incident not found', 404);
   }
 
+  const [allServices, relatedIncidents] = await Promise.all([
+    Service.find().select('_id name environment status dependencies').lean(),
+    Incident.find({
+      service: incident.service?._id,
+      _id: { $ne: incident._id },
+    })
+      .sort({ createdAt: -1 })
+      .limit(4)
+      .lean(),
+  ]);
+
+  const blastRadiusMap = computeBlastRadiusMap(allServices);
+  const blastRadiusServices = incident.service?._id
+    ? blastRadiusMap.get(String(incident.service._id)) || []
+    : [];
+
+  const urgency = explainUrgencyScore(incident);
+  const postmortemMarkdown = buildIncidentPostmortem(incident, blastRadiusServices);
+
   res.json({
     success: true,
-    data: incident,
+    data: {
+      ...incident,
+      urgencyScore: urgency.total,
+      urgencyBreakdown: urgency.breakdown,
+      blastRadiusServices,
+      relatedIncidents,
+      postmortemMarkdown,
+    },
   });
 });
 

@@ -1,14 +1,40 @@
 import mongoose from 'mongoose';
-import { Service } from '../models/Service.js';
-import { Incident } from '../models/Incident.js';
+import {
+  Service,
+  SERVICE_ENVIRONMENTS,
+  SERVICE_STATUSES,
+} from '../models/Service.js';
+import {
+  Incident,
+  INCIDENT_SEVERITIES,
+  INCIDENT_STATUSES,
+} from '../models/Incident.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   computeBlastRadiusMap,
   rankIncidentsByPriority,
   topologicalSortServices,
+  TRIAGE_WEIGHTS,
 } from '../algorithms/triageEngine.js';
 
 const STATUS_PRIORITY = { outage: 0, degraded: 1, operational: 2 };
+
+/**
+ * GET /api/v1/meta
+ * Returns authoritative domain enums and triage scoring weights from backend models.
+ */
+export const getMeta = asyncHandler(async (_req, res) => {
+  res.json({
+    success: true,
+    data: {
+      environments: SERVICE_ENVIRONMENTS,
+      serviceStatuses: SERVICE_STATUSES,
+      incidentSeverities: INCIDENT_SEVERITIES,
+      incidentStatuses: INCIDENT_STATUSES,
+      triageWeights: TRIAGE_WEIGHTS,
+    },
+  });
+});
 
 /**
  * GET /api/v1/health

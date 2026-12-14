@@ -2,12 +2,14 @@ import { Router } from 'express';
 import {
   getDashboardSummary,
   getHealth,
+  getMeta,
 } from '../controllers/dashboardController.js';
 import {
   createService,
   deleteService,
   getServiceById,
   listServices,
+  probeServiceHealth,
   updateService,
 } from '../controllers/serviceController.js';
 import {
@@ -28,14 +30,16 @@ import {
 
 const router = Router();
 
-// Health & dashboard
+// Health, metadata & dashboard
 router.get('/health', getHealth);
+router.get('/meta', getMeta);
 router.get('/dashboard/summary', getDashboardSummary);
 
 // Services
 router.get('/services', listServices);
 router.get('/services/:id', validateObjectIdParam('id'), getServiceById);
 router.post('/services', validateBody(createServiceSchema), createService);
+router.post('/services/:id/probe', validateObjectIdParam('id'), probeServiceHealth);
 router.patch(
   '/services/:id',
   validateObjectIdParam('id'),
