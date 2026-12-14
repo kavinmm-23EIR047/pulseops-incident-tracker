@@ -3,13 +3,18 @@ import { Service } from '../models/Service.js';
 import { AppError } from '../utils/appError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { escapeRegex, syncServiceHealth } from '../services/healthSync.js';
+import {
+  computeUrgencyScore,
+  rankIncidentsByPriority,
+} from '../algorithms/triageEngine.js';
 
 /**
  * GET /api/v1/incidents
- * List incidents with filtering by status, severity, serviceId, search, and pagination.
+ * List incidents with filtering by status, severity, serviceId, search,
+ * sorting ("priority" via Max-Heap or "recent"), and pagination.
  */
 export const listIncidents = asyncHandler(async (req, res) => {
-  const { status, severity, serviceId, search } = req.query;
+  const { status, severity, serviceId, search, sort = 'recent' } = req.query;
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 12));
 
@@ -33,15 +38,32 @@ export const listIncidents = asyncHandler(async (req, res) => {
     filter.$or = [{ title: regex }, { description: regex }, { reportedBy: regex }];
   }
 
-  const [items, total] = await Promise.all([
-    Incident.find(filter)
+  let items;
+  let total;
+
+  if (sort === 'priority') {
+    const allMatching = await Incident.find(filter)
       .populate('service', 'name environment status')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
-    Incident.countDocuments(filter),
-  ]);
+      .lean();
+    const ranked = rankIncidentsByPriority(allMatching);
+    total = ranked.length;
+    items = ranked.slice((page - 1) * limit, page * limit);
+  } else {
+    const [docs, count] = await Promise.all([
+      Incident.find(filter)
+        .populate('service', 'name environment status')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Incident.countDocuments(filter),
+    ]);
+    total = count;
+    items = docs.map((item) => ({
+      ...item,
+      urgencyScore: computeUrgencyScore(item),
+    }));
+  }
 
   res.json({
     success: true,

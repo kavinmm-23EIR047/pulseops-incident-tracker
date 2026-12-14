@@ -2,6 +2,11 @@ import mongoose from 'mongoose';
 import { Service } from '../models/Service.js';
 import { Incident } from '../models/Incident.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import {
+  computeBlastRadiusMap,
+  rankIncidentsByPriority,
+  topologicalSortServices,
+} from '../algorithms/triageEngine.js';
 
 const STATUS_PRIORITY = { outage: 0, degraded: 1, operational: 2 };
 
@@ -23,38 +28,45 @@ export const getHealth = asyncHandler(async (_req, res) => {
 
 /**
  * GET /api/v1/dashboard/summary
- * Aggregates service health counts, open incident breakdowns, average resolution
- * time (MTTR), and recent incidents for the overview dashboard.
+ * Aggregates service health counts, Max-Heap triage queue, BFS downstream blast
+ * radius, topological service tiers, average MTTR, and recent incidents.
  */
 export const getDashboardSummary = asyncHandler(async (_req, res) => {
-  const [servicesList, serviceStatusAgg, openSeverityAgg, resolvedAgg, recentIncidents] =
-    await Promise.all([
-      Service.find().lean(),
-      Service.aggregate([
-        { $group: { _id: '$status', count: { $sum: 1 } } },
-      ]),
-      Incident.aggregate([
-        { $match: { status: { $ne: 'resolved' } } },
-        { $group: { _id: '$severity', count: { $sum: 1 } } },
-      ]),
-      Incident.aggregate([
-        { $match: { status: 'resolved', resolvedAt: { $ne: null } } },
-        {
-          $group: {
-            _id: null,
-            resolvedCount: { $sum: 1 },
-            avgDurationMs: { $avg: { $subtract: ['$resolvedAt', '$createdAt'] } },
-          },
+  const [
+    servicesList,
+    serviceStatusAgg,
+    openIncidents,
+    resolvedAgg,
+    recentIncidents,
+  ] = await Promise.all([
+    Service.find().populate('dependencies', 'name environment status').lean(),
+    Service.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Incident.find({ status: { $ne: 'resolved' } })
+      .populate('service', 'name environment status')
+      .lean(),
+    Incident.aggregate([
+      { $match: { status: 'resolved', resolvedAt: { $ne: null } } },
+      {
+        $group: {
+          _id: null,
+          resolvedCount: { $sum: 1 },
+          avgDurationMs: { $avg: { $subtract: ['$resolvedAt', '$createdAt'] } },
         },
-      ]),
-      Incident.find()
-        .populate('service', 'name environment status')
-        .sort({ createdAt: -1 })
-        .limit(5)
-        .lean(),
-    ]);
+      },
+    ]),
+    Incident.find()
+      .populate('service', 'name environment status')
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .lean(),
+  ]);
 
-  const serviceCounts = { total: servicesList.length, operational: 0, degraded: 0, outage: 0 };
+  const serviceCounts = {
+    total: servicesList.length,
+    operational: 0,
+    degraded: 0,
+    outage: 0,
+  };
   for (const row of serviceStatusAgg) {
     if (row._id in serviceCounts) {
       serviceCounts[row._id] = row.count;
@@ -62,20 +74,41 @@ export const getDashboardSummary = asyncHandler(async (_req, res) => {
   }
 
   const bySeverity = { P1: 0, P2: 0, P3: 0 };
-  let openCount = 0;
-  for (const row of openSeverityAgg) {
-    if (row._id in bySeverity) {
-      bySeverity[row._id] = row.count;
-      openCount += row.count;
+  for (const inc of openIncidents) {
+    if (inc.severity in bySeverity) {
+      bySeverity[inc.severity] += 1;
     }
   }
+
+  const triageQueue = rankIncidentsByPriority(openIncidents).slice(0, 5);
+  const blastRadiusMap = computeBlastRadiusMap(servicesList);
+  const topoOrdered = topologicalSortServices(servicesList);
+
+  const atRiskIds = new Set();
+  for (const svc of servicesList) {
+    if (svc.status !== 'operational') {
+      for (const downstream of blastRadiusMap.get(String(svc._id)) || []) {
+        atRiskIds.add(downstream._id);
+      }
+    }
+  }
+
+  const topologyServices = topoOrdered.map((svc) => {
+    const impacted = blastRadiusMap.get(String(svc._id)) || [];
+    return {
+      ...svc,
+      blastRadiusCount: impacted.length,
+      impactedServices: impacted,
+      atRiskFromUpstream: atRiskIds.has(String(svc._id)),
+    };
+  });
 
   const resolvedStats = resolvedAgg[0] || { resolvedCount: 0, avgDurationMs: 0 };
   const avgResolutionMinutes = resolvedStats.avgDurationMs
     ? Math.round((resolvedStats.avgDurationMs / 60000) * 10) / 10
     : 0;
 
-  const servicesOverview = [...servicesList].sort(
+  const servicesOverview = [...topologyServices].sort(
     (a, b) => (STATUS_PRIORITY[a.status] ?? 9) - (STATUS_PRIORITY[b.status] ?? 9)
   );
 
@@ -84,12 +117,17 @@ export const getDashboardSummary = asyncHandler(async (_req, res) => {
     data: {
       services: serviceCounts,
       incidents: {
-        total: openCount + resolvedStats.resolvedCount,
-        open: openCount,
+        total: openIncidents.length + resolvedStats.resolvedCount,
+        open: openIncidents.length,
         resolved: resolvedStats.resolvedCount,
         bySeverity,
       },
       avgResolutionMinutes,
+      triageQueue,
+      topologyServices,
+      blastRadiusSummary: {
+        atRiskDownstreamCount: atRiskIds.size,
+      },
       recentIncidents,
       servicesOverview,
     },

@@ -26,6 +26,9 @@ export const createServiceSchema = z.object({
   status: z.enum(SERVICE_STATUSES).optional(),
   uptimePercent: z.coerce.number().min(0).max(100).optional(),
   description: z.string().trim().max(300).optional(),
+  dependencies: z
+    .array(z.string().regex(OBJECT_ID_REGEX, 'Each dependency must be a valid service ID'))
+    .optional(),
 });
 
 export const updateServiceSchema = createServiceSchema

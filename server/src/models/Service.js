@@ -52,6 +52,12 @@ const serviceSchema = new mongoose.Schema(
       maxlength: [300, 'Description cannot exceed 300 characters'],
       default: '',
     },
+    dependencies: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Service',
+      },
+    ],
   },
   {
     timestamps: true,
