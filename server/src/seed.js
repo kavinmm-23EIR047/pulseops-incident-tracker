@@ -61,6 +61,26 @@ async function runSeed() {
   );
 
   const byName = new Map(services.map((svc) => [svc.name, svc]));
+
+  // Wire realistic service dependency DAG for topological tiers & BFS blast radius
+  await Promise.all([
+    Service.findByIdAndUpdate(byName.get('Cluster Control API')._id, {
+      dependencies: [byName.get('Auth Gateway')._id],
+    }),
+    Service.findByIdAndUpdate(byName.get('Telemetry Ingest Worker')._id, {
+      dependencies: [byName.get('Cluster Control API')._id],
+    }),
+    Service.findByIdAndUpdate(byName.get('Webhook Dispatcher')._id, {
+      dependencies: [
+        byName.get('Auth Gateway')._id,
+        byName.get('Telemetry Ingest Worker')._id,
+      ],
+    }),
+    Service.findByIdAndUpdate(byName.get('Preview Environment Builder')._id, {
+      dependencies: [byName.get('Cluster Control API')._id],
+    }),
+  ]);
+
   const now = Date.now();
   const minsAgo = (m) => new Date(now - m * 60 * 1000);
 
