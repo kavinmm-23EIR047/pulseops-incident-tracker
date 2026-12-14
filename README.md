@@ -158,12 +158,15 @@ The Vitest + Supertest suite validates health checks, Zod validation, duplicate 
 ## API Overview (`/api/v1`)
 
 - `GET /health` — API liveness and MongoDB readiness check
-- `GET /dashboard/summary` — Aggregated service counts, open severities, MTTR, and recent incidents
+- `GET /meta` — Authoritative model enums and Max-Heap triage weights
+- `GET /dashboard/summary` — Aggregated service counts, open severities, MTTR, triage queue, and topological blast radius
 - `GET /services` — List/filter services (`environment`, `status`, `search`)
 - `POST /services` — Register a new service
+- `POST /services/:id/probe` — Execute live HTTP probe against `endpointUrl` and persist latency/status in MongoDB
 - `PATCH /services/:id` — Update service details
 - `DELETE /services/:id` — Delete service (blocked with `409` if active incidents exist)
-- `GET /incidents` — List/filter/paginate incidents (`status`, `severity`, `serviceId`, `search`, `page`, `limit`)
+- `GET /incidents` — List/filter/paginate incidents (`status`, `severity`, `serviceId`, `search`, `sort`, `page`, `limit`)
+- `GET /incidents/:id` — Detailed incident diagnostics, urgency breakdown, BFS blast radius, related history, and Markdown postmortem
 - `POST /incidents` — Report a new incident and sync parent service health
 - `PATCH /incidents/:id` — Triage/resolve incident and sync parent service health
 - `DELETE /incidents/:id` — Delete incident and sync parent service health
