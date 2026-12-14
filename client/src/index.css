@@ -1133,6 +1133,144 @@ textarea:focus {
   color: var(--color-accent);
 }
 
+.probe-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  align-items: flex-start;
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(9, 16, 30, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.drawer-panel {
+  width: 100%;
+  max-width: 620px;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--color-bg1);
+  border-left: 1px solid var(--border-color);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  box-shadow: var(--card-shadow);
+}
+
+.diag-box {
+  background: var(--color-bg2);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.diag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.diag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.65rem;
+}
+
+.diag-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.related-row {
+  padding: 0.5rem 0.65rem;
+  border-radius: 7px;
+  background: var(--color-bg1);
+  border: 1px solid var(--border-color);
+}
+
+.code-block {
+  margin: 0;
+  padding: 0.85rem;
+  border-radius: 7px;
+  background: var(--color-bg1);
+  border: 1px solid var(--border-color);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  white-space: pre-wrap;
+  overflow-x: auto;
+  color: var(--color-ink2);
+}
+
+.status-banner {
+  border-radius: var(--radius);
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.status-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.status-banner--success {
+  background: var(--green-dim);
+  border-color: var(--color-green);
+  color: var(--color-green);
+}
+
+.status-banner--warning {
+  background: var(--amber-dim);
+  border-color: var(--color-amber);
+  color: var(--color-amber);
+}
+
+.status-banner--danger {
+  background: var(--red-dim);
+  border-color: var(--color-red);
+  color: var(--color-red);
+}
+
+.status-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.status-service-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: var(--color-bg2);
+  border: 1px solid var(--border-color);
+}
+
 @media (max-width: 760px) {
   .split-grid,
   .filter-bar {

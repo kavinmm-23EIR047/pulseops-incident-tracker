@@ -46,6 +46,7 @@ function buildQuery(params = {}) {
 
 export const api = {
   getHealth: () => request('/health'),
+  getMeta: () => request('/meta'),
   getDashboardSummary: () => request('/dashboard/summary'),
 
   getServices: (params) => request(`/services${buildQuery(params)}`),
@@ -53,9 +54,11 @@ export const api = {
     request('/services', { method: 'POST', body: JSON.stringify(body) }),
   updateService: (id, body) =>
     request(`/services/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  probeService: (id) => request(`/services/${id}/probe`, { method: 'POST' }),
   deleteService: (id) => request(`/services/${id}`, { method: 'DELETE' }),
 
   getIncidents: (params) => request(`/incidents${buildQuery(params)}`),
+  getIncidentById: (id) => request(`/incidents/${id}`),
   createIncident: (body) =>
     request('/incidents', { method: 'POST', body: JSON.stringify(body) }),
   updateIncident: (id, body) =>

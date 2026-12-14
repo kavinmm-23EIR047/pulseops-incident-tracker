@@ -2,17 +2,21 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { formatApiError } from '../utils/formatters.js';
 
-const ENVIRONMENTS = ['production', 'staging', 'development'];
-
 /**
  * Modal form for registering a new service or editing an existing one,
  * including upstream service dependencies (validated against cycles via DFS).
  */
-export function ServiceModal({ initialService, allServices = [], onClose, onSave }) {
+export function ServiceModal({
+  initialService,
+  allServices = [],
+  environments = [],
+  onClose,
+  onSave,
+}) {
   const isEditing = Boolean(initialService);
   const [form, setForm] = useState({
     name: initialService?.name || '',
-    environment: initialService?.environment || 'production',
+    environment: initialService?.environment || environments[0] || '',
     ownerTeam: initialService?.ownerTeam || '',
     endpointUrl: initialService?.endpointUrl || '',
     uptimePercent: initialService?.uptimePercent ?? 99.95,
@@ -119,8 +123,9 @@ export function ServiceModal({ initialService, allServices = [], onClose, onSave
                 name="environment"
                 value={form.environment}
                 onChange={handleChange}
+                required
               >
-                {ENVIRONMENTS.map((envName) => (
+                {environments.map((envName) => (
                   <option key={envName} value={envName}>
                     {envName}
                   </option>

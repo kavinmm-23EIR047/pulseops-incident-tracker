@@ -1,17 +1,22 @@
 import { useState } from 'react';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Activity, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { StatusBadge } from './StatusBadge.jsx';
+import { formatRelativeTime } from '../utils/formatters.js';
 
 /**
  * Service catalog management tab with upstream dependencies, BFS blast radius,
- * search/filters, and safe deletion confirmation.
+ * live endpoint HTTP health probing, search/filters, and safe deletion.
  */
 export function ServicesTab({
   services,
+  environments = [],
+  serviceStatuses = [],
   filters,
+  probingServiceId,
   onFilterChange,
   onCreateService,
   onEditService,
+  onProbeService,
   onDeleteService,
   onReportIncident,
   loading,
@@ -24,7 +29,7 @@ export function ServicesTab({
         <div>
           <h2>Services Catalog</h2>
           <p className="muted-text small-text">
-            Services with active incidents cannot be deleted until incidents are resolved.
+            Trigger live HTTP endpoint probes persisted to MongoDB or inspect BFS blast radius.
           </p>
         </div>
         <button type="button" className="btn btn--primary" onClick={onCreateService}>
@@ -49,9 +54,11 @@ export function ServicesTab({
           aria-label="Filter by environment"
         >
           <option value="">All Environments</option>
-          <option value="production">Production</option>
-          <option value="staging">Staging</option>
-          <option value="development">Development</option>
+          {environments.map((envName) => (
+            <option key={envName} value={envName}>
+              {envName}
+            </option>
+          ))}
         </select>
 
         <select
@@ -60,9 +67,11 @@ export function ServicesTab({
           aria-label="Filter by status"
         >
           <option value="">All Statuses</option>
-          <option value="operational">Operational</option>
-          <option value="degraded">Degraded</option>
-          <option value="outage">Outage</option>
+          {serviceStatuses.map((statusName) => (
+            <option key={statusName} value={statusName}>
+              {statusName}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -80,7 +89,7 @@ export function ServicesTab({
                 <th>Health</th>
                 <th>Dependencies</th>
                 <th>Blast Radius</th>
-                <th>Open</th>
+                <th>Last HTTP Probe</th>
                 <th>Uptime</th>
                 <th>Actions</th>
               </tr>
@@ -88,6 +97,8 @@ export function ServicesTab({
             <tbody>
               {services.map((svc) => {
                 const isConfirming = confirmDeleteId === svc._id;
+                const isProbing = probingServiceId === svc._id;
+                const probe = svc.lastProbe;
                 return (
                   <tr key={svc._id}>
                     <td>
@@ -116,10 +127,38 @@ export function ServicesTab({
                     <td className="mono-text small-text">
                       {svc.blastRadiusCount ?? 0} downstream
                     </td>
-                    <td className="mono-text">{svc.openIncidentCount ?? 0}</td>
+                    <td>
+                      {probe?.checkedAt ? (
+                        <div className="probe-cell">
+                          <span
+                            className={`badge ${
+                              probe.ok ? 'badge--success' : 'badge--danger'
+                            }`}
+                          >
+                            {probe.ok
+                              ? `${probe.httpStatus} · ${probe.latencyMs}ms`
+                              : 'Unreachable'}
+                          </span>
+                          <span className="muted-text small-text">
+                            {formatRelativeTime(probe.checkedAt)}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="muted-text small-text">Not probed</span>
+                      )}
+                    </td>
                     <td className="mono-text">{svc.uptimePercent?.toFixed(2)}%</td>
                     <td>
                       <div className="row-actions">
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          disabled={isProbing}
+                          onClick={() => onProbeService(svc)}
+                        >
+                          <Activity size={13} />
+                          {isProbing ? 'Probing...' : 'Probe'}
+                        </button>
                         <button
                           type="button"
                           className="btn btn--ghost btn--sm"

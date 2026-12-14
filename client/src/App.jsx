@@ -3,30 +3,46 @@ import {
   Activity,
   AlertCircle,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   Moon,
+  Radio,
   RefreshCw,
   Server,
   ShieldAlert,
   Sun,
 } from 'lucide-react';
 import { api } from './api/client.js';
+import { DocsPage } from './components/DocsPage.jsx';
+import { IncidentDetailDrawer } from './components/IncidentDetailDrawer.jsx';
 import { IncidentModal } from './components/IncidentModal.jsx';
 import { IncidentsTab } from './components/IncidentsTab.jsx';
 import { OverviewTab } from './components/OverviewTab.jsx';
 import { ServiceModal } from './components/ServiceModal.jsx';
 import { ServicesTab } from './components/ServicesTab.jsx';
+import { StatusPage } from './components/StatusPage.jsx';
 import { formatApiError } from './utils/formatters.js';
 
-const TABS = [
+const PAGES = [
   { id: 'overview', label: 'Overview', icon: Activity },
   { id: 'incidents', label: 'Incidents', icon: ShieldAlert },
   { id: 'services', label: 'Services', icon: Server },
+  { id: 'status', label: 'Status', icon: Radio },
+  { id: 'docs', label: 'Docs', icon: BookOpen },
 ];
 
+const VALID_PAGE_IDS = new Set(PAGES.map((p) => p.id));
+
+function readPageFromHash() {
+  const cleaned = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+  return VALID_PAGE_IDS.has(cleaned) ? cleaned : 'overview';
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(readPageFromHash);
+  const [theme, setTheme] = useState('light');
   const [healthOk, setHealthOk] = useState(null);
+  const [meta, setMeta] = useState(null);
   const [summary, setSummary] = useState(null);
   const [allServices, setAllServices] = useState([]);
   const [filteredServices, setFilteredServices] = useState([]);
@@ -50,22 +66,34 @@ export default function App() {
   const [loadingOverview, setLoadingOverview] = useState(true);
   const [loadingServices, setLoadingServices] = useState(false);
   const [loadingIncidents, setLoadingIncidents] = useState(false);
+  const [probingServiceId, setProbingServiceId] = useState(null);
 
   const [toast, setToast] = useState(null);
   const [errorBanner, setErrorBanner] = useState('');
   const [serviceModal, setServiceModal] = useState(null);
   const [incidentModal, setIncidentModal] = useState(null);
-  const [theme, setTheme] = useState('light');
+  const [inspectIncidentId, setInspectIncidentId] = useState(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
   useEffect(() => {
+    const onHashChange = () => setActiveTab(readPageFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
     if (!toast) return undefined;
     const timer = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  const navigateTo = (pageId) => {
+    setActiveTab(pageId);
+    window.location.hash = `#/${pageId}`;
+  };
 
   const notifySuccess = (message) => {
     setErrorBanner('');
@@ -75,12 +103,14 @@ export default function App() {
   const loadCoreData = useCallback(async () => {
     setLoadingOverview(true);
     try {
-      const [healthRes, summaryRes, servicesRes] = await Promise.all([
+      const [healthRes, metaRes, summaryRes, servicesRes] = await Promise.all([
         api.getHealth().catch(() => null),
+        api.getMeta(),
         api.getDashboardSummary(),
         api.getServices(),
       ]);
       setHealthOk(Boolean(healthRes?.database === 'connected'));
+      setMeta(metaRes);
       setSummary(summaryRes);
       setAllServices(servicesRes);
     } catch (err) {
@@ -140,6 +170,20 @@ export default function App() {
       notifySuccess(`Registered service "${payload.name}".`);
     }
     await refreshAll();
+  };
+
+  const handleProbeService = async (service) => {
+    setProbingServiceId(service._id);
+    try {
+      const updated = await api.probeService(service._id);
+      const probeMsg = updated.lastProbe?.message || 'Probe completed';
+      notifySuccess(`${service.name}: ${probeMsg}`);
+      await refreshAll();
+    } catch (err) {
+      setErrorBanner(formatApiError(err));
+    } finally {
+      setProbingServiceId(null);
+    }
   };
 
   const handleDeleteService = async (service) => {
@@ -218,12 +262,12 @@ export default function App() {
           </div>
 
           <nav className="nav-tabs" aria-label="Primary sections">
-            {TABS.map(({ id, label, icon: Icon }) => (
+            {PAGES.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 className={`nav-tab ${activeTab === id ? 'is-active' : ''}`}
-                onClick={() => setActiveTab(id)}
+                onClick={() => navigateTo(id)}
               >
                 <Icon size={14} />
                 <span>{label}</span>
@@ -239,7 +283,7 @@ export default function App() {
             >
               <span className="dot" />
               {healthOk === null
-                ? 'Checking API...'
+                ? 'Checking...'
                 : healthOk
                   ? 'MongoDB Live'
                   : 'API Offline'}
@@ -282,7 +326,7 @@ export default function App() {
               Your services &amp; incidents, connected by <em>intelligence</em>.
             </h1>
             <p className="hero-sub">
-              Real-time service health, Max-Heap incident prioritization, and BFS blast-radius analysis.
+              MongoDB-backed health probes, Max-Heap incident triage, and BFS blast-radius analysis.
             </p>
           </div>
         </section>
@@ -313,7 +357,7 @@ export default function App() {
                 setIncidentModal({ defaultServiceId: serviceId })
               }
               onEditIncident={(incident) => setIncidentModal({ incident })}
-              onNavigateIncidents={() => setActiveTab('incidents')}
+              onNavigateIncidents={() => navigateTo('incidents')}
             />
           ))}
 
@@ -321,10 +365,13 @@ export default function App() {
           <IncidentsTab
             incidentsData={incidentsData}
             services={allServices}
+            severities={meta?.incidentSeverities || []}
+            incidentStatuses={meta?.incidentStatuses || []}
             filters={incidentFilters}
             onFilterChange={(patch) =>
               setIncidentFilters((prev) => ({ ...prev, ...patch }))
             }
+            onInspectIncident={(id) => setInspectIncidentId(id)}
             onEditIncident={(incident) => setIncidentModal({ incident })}
             onQuickResolve={handleQuickResolve}
             onDeleteIncident={handleDeleteIncident}
@@ -335,12 +382,16 @@ export default function App() {
         {activeTab === 'services' && (
           <ServicesTab
             services={filteredServices}
+            environments={meta?.environments || []}
+            serviceStatuses={meta?.serviceStatuses || []}
             filters={serviceFilters}
+            probingServiceId={probingServiceId}
             onFilterChange={(patch) =>
               setServiceFilters((prev) => ({ ...prev, ...patch }))
             }
             onCreateService={() => setServiceModal({})}
             onEditService={(service) => setServiceModal({ service })}
+            onProbeService={handleProbeService}
             onDeleteService={handleDeleteService}
             onReportIncident={(serviceId) =>
               setIncidentModal({ defaultServiceId: serviceId })
@@ -348,6 +399,17 @@ export default function App() {
             loading={loadingServices}
           />
         )}
+
+        {activeTab === 'status' && (
+          <StatusPage
+            summary={summary}
+            services={allServices}
+            recentIncidents={summary?.recentIncidents || []}
+            onInspectIncident={(id) => setInspectIncidentId(id)}
+          />
+        )}
+
+        {activeTab === 'docs' && <DocsPage meta={meta} summary={summary} />}
       </main>
 
       {toast && (
@@ -357,10 +419,19 @@ export default function App() {
         </div>
       )}
 
+      {inspectIncidentId && (
+        <IncidentDetailDrawer
+          incidentId={inspectIncidentId}
+          onClose={() => setInspectIncidentId(null)}
+          onEditIncident={(incident) => setIncidentModal({ incident })}
+        />
+      )}
+
       {serviceModal && (
         <ServiceModal
           initialService={serviceModal.service}
           allServices={allServices}
+          environments={meta?.environments || []}
           onClose={() => setServiceModal(null)}
           onSave={handleSaveService}
         />
@@ -370,6 +441,8 @@ export default function App() {
         <IncidentModal
           initialIncident={incidentModal.incident}
           services={allServices}
+          severities={meta?.incidentSeverities || []}
+          incidentStatuses={meta?.incidentStatuses || []}
           defaultServiceId={incidentModal.defaultServiceId}
           onClose={() => setIncidentModal(null)}
           onSave={handleSaveIncident}

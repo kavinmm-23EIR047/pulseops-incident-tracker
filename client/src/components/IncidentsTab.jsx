@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { ArrowUpDown, CheckCircle, Search, Trash2, Wrench } from 'lucide-react';
+import {
+  ArrowUpDown,
+  CheckCircle,
+  FileSearch,
+  Search,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
 import { StatusBadge } from './StatusBadge.jsx';
 import { formatRelativeTime } from '../utils/formatters.js';
 
@@ -9,8 +16,11 @@ import { formatRelativeTime } from '../utils/formatters.js';
 export function IncidentsTab({
   incidentsData,
   services,
+  severities = [],
+  incidentStatuses = [],
   filters,
   onFilterChange,
+  onInspectIncident,
   onEditIncident,
   onQuickResolve,
   onDeleteIncident,
@@ -66,10 +76,11 @@ export function IncidentsTab({
         >
           <option value="">All Statuses</option>
           <option value="open">All Open</option>
-          <option value="investigating">Investigating</option>
-          <option value="identified">Identified</option>
-          <option value="monitoring">Monitoring</option>
-          <option value="resolved">Resolved</option>
+          {incidentStatuses.map((statusName) => (
+            <option key={statusName} value={statusName}>
+              {statusName}
+            </option>
+          ))}
         </select>
 
         <select
@@ -78,9 +89,11 @@ export function IncidentsTab({
           aria-label="Filter by severity"
         >
           <option value="">All Severities</option>
-          <option value="P1">P1 Critical</option>
-          <option value="P2">P2 Major</option>
-          <option value="P3">P3 Minor</option>
+          {severities.map((sev) => (
+            <option key={sev} value={sev}>
+              {sev}
+            </option>
+          ))}
         </select>
 
         <select
@@ -144,6 +157,13 @@ export function IncidentsTab({
                 </div>
 
                 <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => onInspectIncident(inc._id)}
+                  >
+                    <FileSearch size={14} /> Inspect
+                  </button>
                   {inc.status !== 'resolved' && (
                     <button
                       type="button"

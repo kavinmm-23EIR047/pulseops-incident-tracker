@@ -2,15 +2,14 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { formatApiError } from '../utils/formatters.js';
 
-const SEVERITIES = ['P1', 'P2', 'P3'];
-const INCIDENT_STATUSES = ['investigating', 'identified', 'monitoring', 'resolved'];
-
 /**
  * Modal form to report a new incident or update/resolve an existing incident.
  */
 export function IncidentModal({
   initialIncident,
   services,
+  severities = [],
+  incidentStatuses = [],
   defaultServiceId,
   onClose,
   onSave,
@@ -25,8 +24,8 @@ export function IncidentModal({
       defaultServiceId ||
       services[0]?._id ||
       '',
-    severity: initialIncident?.severity || 'P2',
-    status: initialIncident?.status || 'investigating',
+    severity: initialIncident?.severity || severities[1] || severities[0] || '',
+    status: initialIncident?.status || incidentStatuses[0] || '',
     reportedBy: initialIncident?.reportedBy || '',
     rootCause: initialIncident?.rootCause || '',
     resolutionNotes: initialIncident?.resolutionNotes || '',
@@ -136,7 +135,7 @@ export function IncidentModal({
             <label className="field">
               <span>Severity *</span>
               <select name="severity" value={form.severity} onChange={handleChange}>
-                {SEVERITIES.map((sev) => (
+                {severities.map((sev) => (
                   <option key={sev} value={sev}>
                     {sev}
                   </option>
@@ -149,7 +148,7 @@ export function IncidentModal({
             <label className="field">
               <span>Workflow Status *</span>
               <select name="status" value={form.status} onChange={handleChange}>
-                {INCIDENT_STATUSES.map((st) => (
+                {incidentStatuses.map((st) => (
                   <option key={st} value={st}>
                     {st}
                   </option>
